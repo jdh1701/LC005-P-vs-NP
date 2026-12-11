@@ -48,6 +48,8 @@ GitHub Actions run `48773669873`.
 
 Public repository: <https://github.com/jdh1701/LC005-P-vs-NP>
 
+Archived release: <https://doi.org/10.5281/zenodo.25088705>
+
 The research report and non-software documentation are released under
 CC BY 4.0 (`LICENSE-REPORT`). The Python, Lean, tests, and workflow code are
 released under the MIT License (`LICENSE-CODE`).
