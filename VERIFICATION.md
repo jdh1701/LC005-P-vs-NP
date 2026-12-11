@@ -2,8 +2,8 @@
 
 Publication checkpoint: 11 December 2026.
 
-- Source commit: `9764c91cd358db714028a964d3e0662eec01a47b`
-- Final GitHub Actions run: `48768582868` (success)
+- Public source commit: `fad880f728333114c6be505048a27bd56974ff88`
+- Public GitHub Actions run: `48773669873` (success)
 - Lean version: 4.36.0
 - Python replay: 2 exact tests passed
 - Placeholder gate: passed
@@ -18,4 +18,4 @@ Formal scope: these are finite factorization and support certificates. They do
 not prove minimal rank, an asymptotic circuit lower bound, or P != NP.
 
 Workflow receipt:
-https://github.com/jdh1701/Alexandria_Omega_New/actions/runs/48768582868
+https://github.com/jdh1701/LC005-P-vs-NP/actions/runs/48773669873

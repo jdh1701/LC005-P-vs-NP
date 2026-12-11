@@ -310,7 +310,7 @@ python3 experiments/minrank_probe.py \
 cd lean && lake build
 \end{lstlisting}
 
-The local exact tests passed on 11 December 2026. GitHub Actions then regenerated and compared the certificate source, reran both exact Python tests, downloaded the pinned Lean 4.36.0 release, and completed \texttt{lake build}. The successful receipt is commit \texttt{6a63c07bef6bae98be1bbe126f8f478cfb7388b5}, workflow run \texttt{48767904751}.\footnote{GitHub Actions receipt: \url{https://github.com/jdh1701/Alexandria_Omega_New/actions/runs/48767904751}.}
+The local exact tests passed on 11 December 2026. GitHub Actions then regenerated and compared the certificate source, reran both exact Python tests, downloaded the pinned Lean 4.36.0 release, and completed \texttt{lake build}. The successful public receipt is commit \texttt{fad880f72833}, workflow run \texttt{48773669873}.\footnote{Public repository: \url{https://github.com/jdh1701/LC005-P-vs-NP}; GitHub Actions receipt: \url{https://github.com/jdh1701/LC005-P-vs-NP/actions/runs/48773669873}.}
 
 \section{Lean verification design}
 
@@ -450,7 +450,7 @@ LC005 now has such a base. Two exact finite completions are generated independen
 \item \texttt{LC005.rank10\_support}: entries beyond mismatch budget one vanish.
 \end{itemize}
 
-The declarations use no axioms. GitHub Actions run \texttt{48767904751} printed ``does not depend on any axioms'' for each theorem under Lean 4.36.0.
+The declarations use no axioms. Public GitHub Actions run \texttt{48773669873} printed ``does not depend on any axioms'' for each theorem under Lean 4.36.0.
 
 \section{File manifest}
 
