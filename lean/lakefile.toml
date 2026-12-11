@@ -1,0 +1,6 @@
+name = "lc005_p_vs_np"
+version = "0.1.0"
+defaultTargets = ["LC005"]
+
+[[lean_lib]]
+name = "LC005"

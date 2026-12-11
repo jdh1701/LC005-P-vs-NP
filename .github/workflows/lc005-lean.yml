@@ -1,0 +1,56 @@
+name: LC005 Lean certificates
+
+on:
+  push:
+    paths:
+      - "lean/**"
+      - "experiments/generate_certificates.py"
+      - "tests/**"
+      - "requirements-ci.txt"
+      - ".github/workflows/lc005-lean.yml"
+  pull_request:
+    paths:
+      - "lean/**"
+      - "experiments/generate_certificates.py"
+      - "tests/**"
+      - "requirements-ci.txt"
+      - ".github/workflows/lc005-lean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Replay exact Python certificates
+        run: |
+          python3 -m pip install -r requirements-ci.txt
+          python3 experiments/generate_certificates.py --check
+          python3 -m unittest discover -s tests -v
+
+  lean:
+    needs: python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Reject proof placeholders
+        run: |
+          if grep -RniE '\b(sorry|admit|axiom)[[:space:]]' lean/LC005; then
+            exit 1
+          fi
+      - name: Install and build Lean 4.36.0 declarations
+        run: |
+          curl --location --fail --retry 3 \
+            --output "$RUNNER_TEMP/lean-4.36.0-linux.tar.zst" \
+            https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst
+          mkdir -p "$RUNNER_TEMP/lean-4.36.0"
+          tar --zstd --extract \
+            --file "$RUNNER_TEMP/lean-4.36.0-linux.tar.zst" \
+            --directory "$RUNNER_TEMP/lean-4.36.0" \
+            --strip-components=1
+          cd lean
+          "$RUNNER_TEMP/lean-4.36.0/bin/lake" update
+          "$RUNNER_TEMP/lean-4.36.0/bin/lake" build

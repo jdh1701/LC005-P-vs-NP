@@ -1,0 +1,492 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,longtable,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!60!black,citecolor=blue!55!black}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{LC005: P versus NP}
+\rhead{Research checkpoint, 11 December 2026}
+\cfoot{\thepage}
+\setlength{\headheight}{14pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{nosep,leftmargin=*}
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{obligation}{Open obligation}
+\newcommand{\status}[1]{\textsf{#1}}
+\newcommand{\E}{\mathrm{E}}
+\newcommand{\NE}{\mathrm{NE}}
+\newcommand{\SIZE}{\mathrm{SIZE}}
+\newcommand{\VP}{\mathrm{VP}}
+\newcommand{\VNP}{\mathrm{VNP}}
+\newcommand{\PIT}{\mathrm{PIT}}
+\newcommand{\NP}{\mathrm{NP}}
+\newcommand{\coNP}{\mathrm{coNP}}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible}
+
+\title{\textbf{LC005: P versus NP}\\[4pt]
+\large Post-ETH Research Dossier, Adversarial Audit, and Lean-Checked Finite Certificates}
+\author{Prepared for John D. Holden III}
+\date{11 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{\textbf{Status.} This dossier does not claim a solution of P versus NP. It records a new research program, the verified 2026 frontier, exact finite computations, formal certificates, failed routes, and the narrowest next obligations.}}
+\end{center}
+
+\begin{abstract}
+The complexity landscape changed sharply in autumn 2026. OpenAI released a deterministic subexponential-time exact counting algorithm for every fixed-width CNF, refuting the Exponential Time Hypothesis if the manuscript and its formalization withstand full external audit. A subsequent ECCC paper derived the first superlinear unrestricted-circuit lower bound for a language in $\E^{\NP}$ from that algorithm and proved a new unconditional Boolean-arithmetic win-win through low-degree polynomial identity testing. Separately, the best explicit lower bound for a function in P against general fan-in-two Boolean circuits rose to $4n-O(\log n)$. None of these results settles P versus NP.
+
+This checkpoint selects one concrete attack: reinterpret the low-degree replacement-form construction behind the new counting algorithm as a locality-constrained minimum-rank matrix-completion problem. Exact SymPy computations and Lean declarations certify two small spectral completions: a $16\times16$ completion factoring through dimension 6 and a $64\times64$ completion factoring through dimension 10. Nonlinear optimization repeatedly finds bounded rank-9 factors satisfying the fixed entries of the latter instance to approximately $1.2\times10^{-15}$, but no exact algebraic witness has yet been extracted. The rank-9 statement is therefore a hypothesis, not a theorem. The decisive next test is exactification or refutation of that candidate, followed by a search for a scalable nonsymmetric family.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Executive conclusion}
+
+The honest conclusion is simultaneously stronger and narrower than a generic ``P versus NP remains open'' report.
+
+\begin{enumerate}
+\item The newest developments are real enough to reorganize the research agenda. The October 2026 fixed-width \#SAT algorithm is stated with deterministic time
+\[
+(n+m)^{O_k(1)}2^{O_k(n\log\log n/\sqrt{\log n})},
+\]
+and with $2^{O(n/\sqrt{\log n})}$ in the fixed-density regime. Its published Lean scope note certifies a slightly weaker exponent.\footnote{OpenAI, \emph{The Exponential Time Hypothesis is False}, revised 25 October 2026, \url{https://github.com/openai/math/tree/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026}; formalization scope, \url{https://github.com/openai/math/blob/main/lean/docs/378.md}.}
+\item The new algorithm does not imply polynomial-time SAT. Nor does its $2^{o(n)}$ bound automatically transfer to arbitrary NP languages through ordinary polynomial-time reductions.
+\item The November PIT result proves an unconditional disjunction:
+\[
+\NE\not\subseteq \SIZE[2^n/(2n)]
+\quad\text{or}\quad
+\VP^0_{\mathbb Z}\ne\VNP^0_{\mathbb Z}.
+\]
+This is a major theorem, but the arithmetic branch is not presently known to imply P $\ne$ NP.\footnote{Nikolai Chukhin, Karthik Gajulapalli, Alexander Golovnev, and Ivan Mihajlin, \emph{A Little Derandomization Goes a Long Way: Unconditional Circuit Lower Bounds using Low-Degree PIT}, ECCC TR26-313, Theorem 1, \url{https://eccc.weizmann.ac.il/report/2026/313/}.}
+\item The most attackable missing lemma exposed by the new work is a polynomial-factor improvement to finite-field constant-degree PIT, or an exact improvement to the locality/min-rank construction used by the new SAT algorithm.
+\item This project begins with the latter. The smallest nontrivial exact certificates are now encoded in Lean. The only apparent improvement so far, rank 9 versus the spectral rank 10 at dimension 64, remains numerical.
+\end{enumerate}
+
+The project is therefore not ``close to solving P versus NP'' in any quantifiable sense. It has, however, isolated a precise algebraic bottleneck whose success, failure, and finite cases can be checked rather than narrated.
+
+\section{Precise target and models}
+
+\begin{definition}[P versus NP]
+Let P be the class of languages decidable by a deterministic Turing machine in polynomial time and NP the class decidable by a nondeterministic Turing machine in polynomial time, equivalently the class with polynomially checkable witnesses. The problem asks whether $\mathrm P=\NP$.
+\end{definition}
+
+Any claimed solution must specify at least the computational model, encoding, uniformity, quantifiers over input length, and the reduction connecting the proved lower or upper bound to the class equality. The following distinctions are non-negotiable:
+
+\begin{itemize}
+\item decision versus counting complexity;
+\item uniform algorithms versus nonuniform circuit families;
+\item general circuits versus restricted depth, gate sets, monotonicity, or formulas;
+\item worst-case versus average-case hardness;
+\item deterministic, randomized, nondeterministic, and Merlin-Arthur computation;
+\item a formal proof of a finite certificate versus a formal proof of an asymptotic theorem.
+\end{itemize}
+
+The working objective is initially weaker than a full separation: discover a new exact improvement or a new exact obstruction in a matrix-completion problem that controls the exponent of the 2026 counting method. A finite improvement is useful only if it reveals a scalable construction or a structural theorem.
+
+\section{The frontier after autumn 2026}
+
+\subsection{Subexponential exact counting for fixed-width CNF}
+
+OpenAI's manuscript represents a $k$-CNF count as a sum of products of clause polynomials. It constructs polynomially parameterized linear replacements so that, at selected interpolation points, the transformed sum separates into small variable groups once a small number of shared linear measurements is fixed. Taylor coefficients at those points recover the desired value at the original point.
+
+The paper's cost has three multiplicative components:
+\[
+\underbrace{\sum_{j\le q}2^j\binom nj}_{\text{Taylor data}}
+\cdot
+\underbrace{(2D+1)^{2\tau n}}_{\text{shared measurements}}
+\cdot
+\underbrace{2^{2n/r}}_{\text{one variable group}}.
+\]
+For its parameter choices,
+\[
+r=\Theta\!\left(\frac{\sqrt{\log n}}{(\log\log n)^2}\right),\quad
+Q=\Theta\!\left(\frac{\log n}{\log\log n}\right),\quad
+R=\Theta(\sqrt{\log n}),
+\]
+and the total exponent is sublinear. The use of exact counting is stronger than SAT decision, but it remains far from polynomial time.
+
+The manuscript also derives a circuit consequence: some language in $\E^{\NP}$ needs $\Omega(n\sqrt{\log n})$ unrestricted fan-in-two gates infinitely often. This is the first superlinear bound of that kind, but it is for a class much larger than P and remains far below superpolynomial.
+
+\subsection{The low-degree PIT win-win}
+
+For a fixed finite field $\mathbb F$ and constant output degree $d$, ECCC TR26-313 gives a deterministic algorithm for promise $d$-PIT in time $O_d(st^{d-1})$, where $s$ is circuit size and $t$ the number of variables. It evaluates the circuit and all first partial derivatives on points with at most $d-1$ nonzero coordinates, using the Baur-Strassen construction to obtain the derivatives at constant-factor circuit overhead.
+
+The paper then proves that any polynomial improvement in the $t$ exponent, even nondeterministically, yields a major lower-bound disjunction. In a representative form, time $O(st^{d-1-\varepsilon})$ implies either nearly maximal Boolean hardness for NE or a new superlinear arithmetic-circuit lower bound for an explicit family. For infinitely many degrees with a constant fractional saving, the arithmetic branch becomes $\VP_{\mathbb F}\ne\VNP_{\mathbb F}$.
+
+This is an unusually sharp frontier. It also prevents casual claims: a seemingly small low-degree PIT speedup would already be a recognized breakthrough, so any proposed shortcut must be audited with exceptional care.
+
+\subsection{General Boolean circuits}
+
+Mishra and Santhanam's revised ECCC TR26-260 gives an explicit function in P requiring $4n-O(\log n)$ gates over the full binary basis. The proof refines gate elimination by substituting independent parameters rather than only input variables.\footnote{Om Swostik Mishra and Rahul Santhanam, \emph{An Explicit $4n-O(\log n)$ Size Lower Bound against General Boolean Circuits}, ECCC TR26-260, revision 3 November 2026, \url{https://eccc.weizmann.ac.il/report/2026/260/}.}
+
+This is a genuine unrestricted-circuit advance, but its scale is instructive. A random Boolean function needs roughly $2^n/n$ gates, while the best explicit P function is only known to require a linear number with constant 4. The gap to a superpolynomial NP lower bound remains immense.
+
+\subsection{Near-maximum lower bounds in stronger classes}
+
+Ren and Williams prove a near-maximum $2^n/n$ lower bound for exponential time with promise-MA queries and one bit of advice.\footnote{Hanlin Ren and Ryan Williams, \emph{Near-Maximum Circuit Lower Bounds for Exponential Time with Merlin-Arthur Queries}, ECCC TR26-118, \url{https://eccc.weizmann.ac.il/report/2026/118/}.} This shows that near-maximum lower bounds are accessible when the language class contains substantial verification power. It does not place the hard language in NP, much less P.
+
+\subsection{Meta-complexity and proof analysis}
+
+MCSP and its variants remain central because weak lower bounds or hardness statements can magnify into stronger separations. Goldberg, Juvekar, and Kabanets obtain conditional non-Levin NP-hardness for implicit MCSP and full-support PAC learning under cryptographic and proof-complexity assumptions.\footnote{Halley Goldberg, Mandar Juvekar, and Valentine Kabanets, \emph{Non-Levin NP-Hardness of Implicit MCSP and PAC Learning under Few Assumptions}, ECCC TR26-091, \url{https://eccc.weizmann.ac.il/report/2026/091/}.}
+
+Arteche, Atserias, de Rezende, and Khaniki introduce the Proof Analysis Problem and establish new constructive links among Resolution lower bounds, Extended Frege, and automatability.\footnote{Noel Arteche, Albert Atserias, Susanna F. de Rezende, and Erfan Khaniki, \emph{The Proof Analysis Problem}, arXiv:2506.16956, \url{https://arxiv.org/abs/2506.16956}.} These results sharpen the interface between proving a lower bound and extracting computational information from its proof, but they do not yield an Extended Frege lower bound or P versus NP.
+
+\section{Barrier audit}
+
+\subsection{Relativization}
+
+Baker, Gill, and Solovay constructed oracles relative to which P equals NP and others relative to which they differ. A proof that survives unchanged under every oracle cannot resolve the unrelativized question. This is a test of proof form, not a claim that every use of diagonalization is futile.
+
+\subsection{Natural proofs}
+
+Razborov and Rudich showed, under standard pseudorandom-function assumptions, that a large and constructive family of combinatorial circuit-lower-bound methods cannot prove strong general circuit lower bounds. The barrier has precise hypotheses: largeness, constructivity, and usefulness against the target class. A method can evade the theorem by failing one of them, but simply declaring it ``non-natural'' proves nothing.
+
+\subsection{Algebrization}
+
+Aaronson and Wigderson extended the oracle warning to methods compatible with low-degree algebraic extensions. Again, the result is diagnostic rather than metaphysical. The present program uses algebraic constructions but must still identify exactly whether a proposed implication algebrizes.
+
+\subsection{Locality and hardness magnification}
+
+Hardness magnification can convert a modest lower bound for a natural meta-complexity problem into a major class separation. Known lower-bound techniques often continue to work even after adding the local oracle gates created by the magnification proof. This ``locality barrier'' is one reason that simply improving a familiar restricted lower bound may fail to cross the magnification threshold.
+
+\subsection{Counting is not decision}
+
+The arithmetic branch $\VP\ne\VNP$ is a Valiant-style counting separation. It does not automatically imply P $\ne$ NP. P $=$ NP would give efficient witness search through self-reducibility, but it would not by itself turn exact counting of all witnesses into deterministic polynomial time. Any attempt to close the PIT disjunction must confront this gap explicitly.
+
+\section{Selected representation: a locality-constrained min-rank problem}
+
+Let $\mathcal B=([r]^Q)^2$. A coordinate is $u=(a_u,d_u)$ with two sequences in $[r]^Q$. For a row $u$ and column $w$, permit a nonzero matrix entry only when
+\[
+\left|\{s\in[Q]:a_w(s)\ne d_u(s)\}\right|\le R-1.
+\]
+We seek a matrix $M$ supported on these allowed positions such that
+\[
+\operatorname{rank}(I-M)
+\]
+is as small as possible. A low rank means that only a small number of shared linear measurements are needed. The mismatch budget controls the degree of the polynomial replacement forms.
+
+Equivalently, define $A=I-M$. At forbidden off-diagonal positions, $A$ is fixed to zero. At a forbidden diagonal position, $A$ is fixed to one. Allowed positions are free. The task is a minimum-rank completion of this partial matrix.
+
+\subsection{Why this representation is useful}
+
+\begin{itemize}
+\item It isolates the exact algebraic object that controls measurement count.
+\item A proposed construction has a compact witness $A=UV$.
+\item Support and factorization are finite decidable statements for fixed parameters.
+\item Nonsymmetric completions are not ruled out by the published spectral analysis.
+\item Failure can be certified by algebraic or proof-complexity methods rather than by another asymptotic heuristic.
+\end{itemize}
+
+\subsection{What would be needed for polynomial time}
+
+The present algorithm's exponent contains terms of the form
+\[
+n\left[
+\frac{R}{Q}\log\frac{2Q}{R}
++\tau\log(2D+1)
++\frac1r
+\right].
+\]
+Polynomial time would require all three effective contributions to fall to $O(\log n)$. Merely shaving a constant from the current exponent is not enough. A useful asymptotic family would need simultaneously much larger group count $r$, a much smaller measurement ratio $\tau$, and Taylor-recovery cost near polynomial. The finite min-rank problem is a microscope for discovering whether the spectral tradeoff is structural.
+
+\section{Exact finite certificates}
+
+\subsection{The $16\times16$ zero-mismatch completion}
+
+Take $r=2$, $Q=2$, and mismatch budget zero. There are $N=2^Q=4$ sequences and $N^2=16$ ordered-pair coordinates. Let $V_0$ exchange the two sequences:
+\[
+V_0(a,d)=(d,a),\qquad M=V_0,\qquad A=I-V_0.
+\]
+Coordinates with $a=d$ contribute zero. Each unordered pair $\{a,d\}$ with $a\ne d$ gives a block
+\[
+\begin{pmatrix}1&-1\\-1&1\end{pmatrix}
+=
+\begin{pmatrix}1\\-1\end{pmatrix}
+\begin{pmatrix}1&-1\end{pmatrix},
+\]
+of rank one. There are $\binom42=6$ such pairs.
+
+\begin{proposition}
+The explicit $16\times16$ completion factors through dimension 6 and obeys the zero-mismatch support condition.
+\end{proposition}
+
+The Lean declarations \texttt{rank6\_factorization} and \texttt{rank6\_support} check all $16^2$ entries by kernel reduction of a finite decidable proposition.
+
+\subsection{The $64\times64$ mismatch-one completion}
+
+Take $r=2$, $Q=3$, and mismatch budget one. Let $\Pi_s$ swap the two bits in coordinate position $s$, let
+\[
+V_0=\Pi_0\Pi_1\Pi_2,
+\]
+and use the degree-one interpolation polynomial $f(j)=1-2j$. Since
+\[
+W_0=\frac12\sum_{s=0}^2(I-\Pi_s),
+\]
+we have
+\[
+f(W_0)=\Pi_0+\Pi_1+\Pi_2-2I,
+\]
+and therefore
+\[
+M=V_0(\Pi_0+\Pi_1+\Pi_2-2I),\qquad A=I-M.
+\]
+Every nonzero summand swaps all coordinates except possibly one, so the support condition is immediate.
+
+For one coordinate, the swap has a $+1$ eigenspace of dimension 3 and a $-1$ eigenspace of dimension 1. Across three coordinates, a common eigenvector with $j$ negative factors has multiplicity $\binom3j3^{3-j}$. The chosen $f$ makes $M$ act as the identity for $j=0,1$. The defect dimensions are therefore
+\[
+\binom32 3^1+\binom33 3^0=9+1=10.
+\]
+
+\begin{proposition}
+The explicit $64\times64$ completion factors through dimension 10 and obeys the mismatch-budget-one support condition.
+\end{proposition}
+
+The Python generator computes an exact integer factorization $A=UV$ with $U\in\mathbb Z^{64\times10}$ and $V\in\mathbb Z^{10\times64}$. Lean checks every entry in \texttt{rank10\_factorization} and checks the support implication in \texttt{rank10\_support}.
+
+\subsection{Scope of the formal result}
+
+These propositions establish upper bounds on the ranks of two explicit finite completions. They do not prove the ranks are minimal. They do not prove a better asymptotic family. They do not prove a circuit lower bound. They do not prove P $\ne$ NP. Their value is that they create a trusted base case and a regression target for every proposed improvement.
+
+\section{The rank-9 numerical candidate}
+
+The experiment parameterizes a rank-$k$ matrix as $UV$ and minimizes squared error only on the fixed entries of the partial matrix. For $Q=3$, mismatch budget one, and $k=9$, L-BFGS followed by sparse-Jacobian nonlinear least squares produced:
+\[
+\frac12\|\mathcal P_{\mathrm{fixed}}(UV-A_{\mathrm{target}})\|_2^2
+\approx 7.3\times10^{-30},
+\]
+with maximum fixed-entry error approximately $1.2\times10^{-15}$.
+
+The factors remained bounded before gauge normalization. This makes an exact real completion plausible, but it is not proof. The feasible set after projecting away free entries need not make rational reconstruction straightforward, and a numerical solution may lie near a singular algebraic component.
+
+\begin{obligation}[Exactify or refute rank 9]
+Produce one of the following:
+\begin{enumerate}
+\item exact rational matrices $U\in\mathbb Q^{64\times9}$ and $V\in\mathbb Q^{9\times64}$ satisfying every fixed constraint;
+\item an exact algebraic-number certificate with a separately checkable minimal polynomial and isolating data;
+\item a proof that rank 9 is impossible, explaining the numerical near-solution;
+\item a certified interval computation plus an exact existence theorem, such as a nonsingular Jacobian argument on a square subsystem with all remaining constraints verified.
+\end{enumerate}
+\end{obligation}
+
+Even a valid rank-9 completion would only improve one finite instance. Its importance would depend on whether its pattern tensors, recurses, or generalizes to increasing $Q$ while improving the rank/locality tradeoff.
+
+\section{Python methodology and reproducibility}
+
+The exact path uses SymPy over the rationals:
+
+\begin{enumerate}
+\item enumerate coordinates $(a,d)$;
+\item construct commuting swap permutation matrices;
+\item construct the spectral matrix $M$ and $A=I-M$;
+\item compute exact rank by rational elimination;
+\item choose independent columns and rows to build an exact rank factorization;
+\item generate Lean arrays directly from the integer factors;
+\item assert $UV=A$ before writing the Lean source.
+\end{enumerate}
+
+The heuristic path uses SciPy optimization. It reports the seed, rank target, fixed-entry loss, maximum fixed-entry error, factor magnitude, and convergence flag. The code never promotes a floating fit to an exact claim.
+
+The primary commands are:
+\begin{lstlisting}
+python3 experiments/generate_certificates.py
+python3 -m unittest discover -s tests -v
+python3 experiments/minrank_probe.py \
+  --q 3 --mismatch-budget 1 --rank 9 --seed 914
+cd lean && lake build
+\end{lstlisting}
+
+The local exact tests passed on 11 December 2026. GitHub Actions then regenerated and compared the certificate source, reran both exact Python tests, downloaded the pinned Lean 4.36.0 release, and completed \texttt{lake build}. The successful receipt is commit \texttt{6a63c07bef6bae98be1bbe126f8f478cfb7388b5}, workflow run \texttt{48767904751}.\footnote{GitHub Actions receipt: \url{https://github.com/jdh1701/Alexandria_Omega_New/actions/runs/48767904751}.}
+
+\section{Lean verification design}
+
+The Lean project pins Lean 4.36.0 and imports only \texttt{Std}. It avoids a large dependency graph because the certificates are finite integer identities.
+
+The formal file defines:
+\begin{itemize}
+\item coordinate encodings and bit extraction;
+\item Hamming distance for the three-bit case;
+\item the swap maps and explicit matrices $M$ and $A$;
+\item the integer factor tables $U$ and $V$;
+\item dot products through dimensions 6 and 10;
+\item universal finite statements over \texttt{Fin 16} and \texttt{Fin 64}.
+\end{itemize}
+
+The proofs use kernel reduction through \texttt{decide}. This is appropriate because the theorems are finite equalities and implications, and it avoids the native-code evaluation axiom. The source ends with \texttt{\#print axioms} commands. CI rejects occurrences of \texttt{sorry}, \texttt{admit}, and explicit \texttt{axiom} declarations before building.
+
+The successful build reported that all four declarations ``do not depend on any axioms.'' The 64-by-64 factorization required about 19 seconds of kernel reduction. This establishes only that the declarations compile in the pinned toolchain and the kernel accepts their generated proof terms. Semantic review still matters: the dossier separately explains how the finite matrices correspond to the completion problem.
+
+\section{Discarded and narrowed routes}
+
+\subsection{Variable hashing as a generic PIT shortcut}
+
+Hashing many variables into fewer buckets can collapse distinct monomials and cause coefficient cancellation. Perfect hash families separate small supports, but arbitrary low-degree polynomials can contain many monomials whose images collide. Without an isolation mechanism, the proposed shortcut is not sound.
+
+\textbf{Surviving theorem target:} exploit the supplied circuit representation, not only the output polynomial as a black box.
+
+\subsection{A finite-field copy of the integer sum-of-squares test}
+
+Over the integers, a sum of coefficient squares is zero exactly when every coefficient is zero. Over a finite field, nonzero squares can cancel. A scalar low-degree norm cannot simply be imported. Field extensions, several moments, or structured tensor contractions may help, but each must defeat dimension and cancellation constraints explicitly.
+
+\textbf{Surviving theorem target:} a structured multi-output invariant or a certificate tailored to the circuits appearing in the SAT reduction.
+
+\subsection{Taking the PIT disjunction as P versus NP}
+
+The unconditional theorem has two branches. The Boolean branch yields strong nonuniform lower bounds. The arithmetic branch is not presently a decision-class separation. Treating the word ``or'' as if both branches implied P $\ne$ NP would be a logical error.
+
+\textbf{Surviving theorem target:} either strengthen the arithmetic branch to a decision consequence or design a win-win whose every branch separates P from NP.
+
+\subsection{Treating optimizer convergence as proof}
+
+An error near machine precision is evidence of an algebraic pattern, not an exact witness. Rounding generally destroys bilinear equalities. The only acceptable promotion path is exact arithmetic or a rigorous existence certificate.
+
+\section{Competing research routes}
+
+\begin{longtable}{p{0.14\textwidth}p{0.23\textwidth}p{0.23\textwidth}p{0.23\textwidth}}
+\toprule
+Route & Opportunity & Principal failure mode & Decisive next test\\
+\midrule
+\endhead
+Nonsymmetric min-rank completions & Directly improves the measurement bottleneck in the new SAT architecture & Finite improvements may not scale; min-rank is algebraically difficult & Exactify rank 9, then test $Q=4$ with certificate extraction\\
+Finite-field low-degree PIT & Any polynomial factor improvement crosses a major lower-bound frontier & Generic evaluation and hashing face coefficient-space barriers & Find a circuit-sensitive zero certificate for degree 2 or 3\\
+Gate elimination by reparameterization & The 2026 $4n-O(\log n)$ result introduced a new flexibility & Linear improvements remain far from superpolynomial & Formalize the parameter invariant and seek a superlinear depth-log consequence\\
+Hardness magnification and MCSP & Weak lower bounds can magnify to class separations & Locality barrier and natural-proof interactions & Identify a frontier whose oracle upper bound is nonlocalizable\\
+Proof complexity & Lower bounds can imply algorithmic and circuit consequences & Strong systems such as Extended Frege resist current methods & Search for a feasible interpolation or proof-analysis invariant beyond known systems\\
+Decision-counting bridge & Could make every branch of arithmetic win-wins decision-theoretic & P=NP does not automatically collapse exact counting & State the weakest additional hypothesis under which the bridge is valid, then try to remove it\\
+\bottomrule
+\end{longtable}
+
+\section{Prioritized next program}
+
+\subsection{Priority 1: exact rank-9 adjudication}
+
+Extract the zero pattern of the refined factors, fix a gauge with nine pivot rows, eliminate column variables linearly, and derive the residual polynomial system in the remaining row variables. Then pursue three independent checks:
+
+\begin{enumerate}
+\item rational parameter search with exact substitution;
+\item Gr\"obner or triangular decomposition on connected components of the equation graph;
+\item interval Newton or Krawczyk certification around a numerically nonsingular subsystem.
+\end{enumerate}
+
+If successful, generate a new Lean factorization certificate. If unsuccessful, archive the earliest exact incompatibility rather than merely reporting optimizer failure.
+
+\subsection{Priority 2: determine minimal rank at $Q=3$}
+
+An exact rank-9 witness gives an upper bound, not minimality. A lower bound of 9 or 10 would require a minor, a completion-rank argument, or an algebraic certificate valid for every assignment to free entries. Candidate tools include determinantal ideals, matroid constraints, communication/minrank methods, and symmetry-aware representation theory.
+
+\subsection{Priority 3: search for a scalable family}
+
+If a nonsymmetric rank-9 pattern exists, identify whether it arises from:
+\begin{itemize}
+\item a tensor product with correction;
+\item a code with local repair constraints;
+\item a nonsymmetric polynomial in the commuting swaps;
+\item a low-rank update supported on a union of allowed rectangles;
+\item a design over a larger auxiliary alphabet.
+\end{itemize}
+
+Only a construction with controlled rank, coefficient size, and mismatch budget as $Q$ grows can influence the SAT exponent.
+
+\subsection{Priority 4: parallel PIT attack}
+
+For degree 2, the output is determined by a constant, a gradient, and a Hessian. Automatic differentiation gives matrix-vector access in circuit-linear time, while deterministic zero certification appears to require enough probes to establish the entire Hessian is zero. The right question is not whether random evaluation works---it does---but whether the circuit representation admits a short nondeterministic identity certificate whose verification beats $O(st)$. Any proposed certificate must be tested on cancellation-heavy circuits with large intermediate degree and quadratic output.
+
+\section{Claim ledger}
+
+\begin{longtable}{p{0.10\textwidth}p{0.34\textwidth}p{0.14\textwidth}p{0.23\textwidth}}
+\toprule
+ID & Claim & Status & Evidence or blocker\\
+\midrule
+\endhead
+LC005-001 & P differs from NP & \status{UNKNOWN} & No proof claimed\\
+LC005-002 & Fixed-width CNF has the stated 2026 subexponential exact-counting algorithm & \status{PUBLISHED-PROOF} & OpenAI manuscript; external Lean artifact; independent semantic audit pending\\
+LC005-003 & Unconditional NE-hardness versus constant-free VP/VNP win-win & \status{PUBLISHED-PROOF} & ECCC TR26-313, Theorem 1\\
+LC005-004 & $16\times16$ completion factors through 6 and obeys support & \status{FORMALLY-CHECKED} & SymPy exact; Lean 4.36.0; no axioms; run 48767904751\\
+LC005-005 & $64\times64$ symmetric completion factors through 10 and obeys support & \status{FORMALLY-CHECKED} & SymPy exact; Lean 4.36.0; no axioms; run 48767904751\\
+LC005-006 & An exact rank-9 completion exists & \status{HYPOTHESIS} & Numerical fixed-entry error about $1.2\times10^{-15}$; no exact witness\\
+LC005-007 & Polynomial-factor finite-field low-degree PIT improvement yields new lower bounds & \status{PUBLISHED-PROOF} & ECCC TR26-313, Theorem 3 and Corollary 4\\
+\bottomrule
+\end{longtable}
+
+\section{Adversarial review of this checkpoint}
+
+\textbf{Objection 1: This is only a tiny matrix experiment.} Correct. The finite instances are not themselves progress on P versus NP. Their value is methodological: they test whether the newest major algorithm hides a nonsymmetric improvement invisible to its published spectral construction.
+
+\textbf{Objection 2: The rank-9 fit may be numerical pathology.} Correct. It remains a hypothesis. The report supplies an exactification protocol and refuses to call it a theorem.
+
+\textbf{Objection 3: Lean can certify the wrong statement.} Correct in general. Here the formal statements are deliberately narrow and their semantic mapping is stated explicitly. They certify finite matrix identities and support implications only.
+
+\textbf{Objection 4: The latest 2026 claims may still be under review.} Correct. The OpenAI repository describes its manuscript as research output undergoing external examination. The ECCC papers are primary preprints. This report distinguishes reported, published-proof, reproduced, and formally checked status.
+
+\textbf{Objection 5: Why not attack P versus NP directly?} ``Direct'' attacks commonly smuggle in an unproved lower bound. The selected route begins at a theorem that exposes an exact quantitative missing lemma and supplies computationally testable finite shadows.
+
+\section{Conclusion}
+
+The 2026 results invalidate an important hardness assumption and open algorithmic territory that was widely treated as inaccessible. They do not collapse NP into P and do not prove P $\ne$ NP. The strongest rational response is neither triumphalism nor dismissal: rebuild the frontier, isolate the new bottlenecks, and insist that every apparent improvement produce an exact certificate.
+
+LC005 now has such a base. Two exact finite completions are generated independently in Python and expressed as Lean-checkable factorization and support theorems. The rank-9 candidate is the first live anomaly. Its exact adjudication is the next task with the highest information value.
+
+\appendix
+\section{Formal declaration inventory}
+
+\begin{itemize}
+\item \texttt{LC005.rank6\_factorization}: every entry of the $16\times16$ matrix equals a dot product through six integer coordinates.
+\item \texttt{LC005.rank6\_support}: forbidden zero-mismatch entries of $M$ vanish.
+\item \texttt{LC005.rank10\_factorization}: every entry of the $64\times64$ matrix equals a dot product through ten integer coordinates.
+\item \texttt{LC005.rank10\_support}: entries beyond mismatch budget one vanish.
+\end{itemize}
+
+The declarations use no axioms. GitHub Actions run \texttt{48767904751} printed ``does not depend on any axioms'' for each theorem under Lean 4.36.0.
+
+\section{File manifest}
+
+\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.42\textwidth}p{0.40\textwidth}}
+\toprule
+Path & Purpose\\
+\midrule
+\endhead
+\path{README.md} & Scope, result, and reproduction commands\\
+\path{CLAIMS.md} & Machine-readable human claim ledger\\
+\path{literature/FRONTIER-2026-12-11.md} & Primary-source frontier summary\\
+\path{experiments/generate_certificates.py} & Exact matrix construction and Lean data generation\\
+\path{experiments/minrank_probe.py} & Heuristic low-rank fitting with explicit evidence labels\\
+\path{tests/test_certificates.py} & Exact factorization and placeholder regression tests\\
+\path{requirements-ci.txt} & Pinned Python dependency for remote replay\\
+\path{lean/LC005/RankCertificates.lean} & Finite Lean declarations\\
+\path{lean/lean-toolchain} & Lean 4.36.0 pin\\
+\path{.github/workflows/lc005-lean.yml} & Pinned GitHub Actions build and placeholder gate\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section{Primary references}
+
+\begin{enumerate}
+\item OpenAI. \href{https://github.com/openai/math/tree/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026}{\emph{The Exponential Time Hypothesis is False}}. Revised 25 October 2026.
+\item OpenAI. \href{https://github.com/openai/math/blob/main/lean/docs/378.md}{Lean formalization scope for result 378}.
+\item Chukhin, Nikolai; Gajulapalli, Karthik; Golovnev, Alexander; and Mihajlin, Ivan. \emph{A Little Derandomization Goes a Long Way: Unconditional Circuit Lower Bounds using Low-Degree PIT}. ECCC TR26-313. \url{https://eccc.weizmann.ac.il/report/2026/313/}.
+\item Mishra, Om Swostik, and Santhanam, Rahul. \emph{An Explicit $4n-O(\log n)$ Size Lower Bound against General Boolean Circuits}. ECCC TR26-260. \url{https://eccc.weizmann.ac.il/report/2026/260/}.
+\item Ren, Hanlin, and Williams, Ryan. \emph{Near-Maximum Circuit Lower Bounds for Exponential Time with Merlin-Arthur Queries}. ECCC TR26-118. \url{https://eccc.weizmann.ac.il/report/2026/118/}.
+\item Goldberg, Halley; Juvekar, Mandar; and Kabanets, Valentine. \emph{Non-Levin NP-Hardness of Implicit MCSP and PAC Learning under Few Assumptions}. ECCC TR26-091. \url{https://eccc.weizmann.ac.il/report/2026/091/}.
+\item Arteche, Noel; Atserias, Albert; de Rezende, Susanna F.; and Khaniki, Erfan. \emph{The Proof Analysis Problem}. arXiv:2506.16956. \url{https://arxiv.org/abs/2506.16956}.
+\item Baker, Theodore; Gill, John; and Solovay, Robert. ``Relativizations of the P =? NP Question.'' \emph{SIAM Journal on Computing} 4, no. 4 (1975): 431--442.
+\item Razborov, Alexander, and Rudich, Steven. ``Natural Proofs.'' \emph{Journal of Computer and System Sciences} 55, no. 1 (1997): 24--35.
+\item Aaronson, Scott, and Wigderson, Avi. ``Algebrization: A New Barrier in Complexity Theory.'' \emph{ACM Transactions on Computation Theory} 1, no. 1 (2009).
+\end{enumerate}
+
+\end{document}
