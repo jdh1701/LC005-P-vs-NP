@@ -6,6 +6,7 @@ on:
       - "lean/**"
       - "certificates/**"
       - "experiments/generate_certificates.py"
+      - "experiments/generate_rank8_certificate.py"
       - "experiments/generate_rank9_certificate.py"
       - "tests/**"
       - "requirements-ci.txt"
@@ -15,6 +16,7 @@ on:
       - "lean/**"
       - "certificates/**"
       - "experiments/generate_certificates.py"
+      - "experiments/generate_rank8_certificate.py"
       - "experiments/generate_rank9_certificate.py"
       - "tests/**"
       - "requirements-ci.txt"
@@ -33,6 +35,7 @@ jobs:
         run: |
           python3 -m pip install -r requirements-ci.txt
           python3 experiments/generate_certificates.py --check
+          python3 experiments/generate_rank8_certificate.py --check
           python3 experiments/generate_rank9_certificate.py --check
           python3 -m unittest discover -s tests -v
 

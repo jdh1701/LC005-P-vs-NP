@@ -1,2 +1,4 @@
 import LC005.RankCertificates
 import LC005.Rank9Certificate
+import LC005.Rank8LowerWitness
+import LC005.Rank8Certificate
