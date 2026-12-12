@@ -18,36 +18,39 @@ recasts the key interpolation construction behind the new subexponential
 - The exact small instances reproduce the published symmetric construction:
   a 16 by 16 completion factors through dimension 6, and a symmetric 64 by 64
   completion factors through dimension 10.
-- The 64 by 64 instance now has an **exact rational completion factoring
-  through dimension 9**. The certificate clears denominators, checks all 2,048
-  fixed equations with integer arithmetic, and is independently replayed in
-  Lean theorem `LC005.rank9_completion`.
-- Public GitHub Actions run `48989622520` regenerated both certificate sets,
-  passed four exact Python tests, built all five finite Lean declarations under
-  Lean 4.36.0, and reported each theorem axiom-free.
-- This proves only a finite upper bound (completion rank at most 9). Rank-8
-  impossibility, an asymptotic family, and P versus NP remain open.
+- The 64 by 64 mismatch-budget-one instance has an **exact minimum completion
+  rank of 8 over every field**. A 0/1 eight-color factorization gives the upper
+  bound; a forced unit-triangular 8 by 8 submatrix gives the lower bound.
+- Python replays all 2,048 fixed equations. Lean checks the exact eight-color
+  completion and the finite hypotheses of the triangular lower witness.
+- Public GitHub Actions run `48992278305` regenerated the certificates, passed
+  all exact tests, built the Lean project under Lean 4.36.0, and completed the
+  axiom audit successfully.
+- This is one finite theorem. It does not provide an asymptotic family, a
+  circuit lower bound, or a proof that P differs from NP.
 
 ## Reproduce
 
 ```bash
 python3 experiments/generate_certificates.py --check
 python3 experiments/generate_rank9_certificate.py --check
+python3 experiments/generate_rank8_certificate.py --check
+python3 experiments/triangular_lower_bound.py --check
 python3 -m unittest discover -s tests -v
 cd lean && lake build
 ```
 
 ## Evidence discipline
 
-See `CLAIMS.md`. Finite certificates do not prove an asymptotic separation.
-The new rank-at-most-9 witness is exact, but minimality has not been established.
-The Lean declarations check only the stated finite identities and support
-constraints.
+See `CLAIMS.md`. The rank-eight equality is exact for the stated finite partial
+matrix only. The next discriminating question is whether the associated
+conflict-graph chromatic number or true minrank has a scalable law at larger
+alphabet sizes.
 
-Current formal receipt: public commit
-`13a4104ebcf52ad72261701acc94c1ff9550191b`, GitHub Actions run
-`48989622520`. The initial publication receipt remains commit
-`fad880f728333114c6be505048a27bd56974ff88`, run `48773669873`.
+Current certificate receipt: public commit
+`17bfef54b8414628d2887cd7ee57e8c771ae79d4`, GitHub Actions run
+`48992278305`. Earlier rank-nine receipt: commit
+`13a4104ebcf52ad72261701acc94c1ff9550191b`, run `48989622520`.
 
 ## Publication and licensing
 
@@ -55,8 +58,9 @@ Public repository: <https://github.com/jdh1701/LC005-P-vs-NP>
 
 Archived release v1.0.0: <https://doi.org/10.5281/zenodo.25088705>
 
-The archived v1.0.0 predates the rank-nine certificate. A later archive version
-is required to preserve the new certificate and revised report.
+The archived v1.0.0 predates the exact rank-eight theorem. Edition 1.1 adds
+the comprehensive report, both rank-eight certificates, the rank-nine
+discovery trail, replay programs, and CI receipts.
 
 The research report and non-software documentation are released under
 CC BY 4.0 (`LICENSE-REPORT`). The Python, Lean, tests, and workflow code are
